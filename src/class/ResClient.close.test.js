@@ -28,17 +28,24 @@ class FakeSocket {
 
 	// The latest request with this method: after a reconnect the same socket object is handed out again.
 	request(method) {
-		return this.sent.slice().reverse().find(req => req.method === method);
+		return this.sent.findLast(req => req.method === method);
 	}
 }
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
+// Connects and opens the socket without answering the version request: settles as the connect promise does.
+function opened(client, socket) {
+	let promise = client.connect();
+	socket.open();
+	return flush().then(() => promise);
+}
+
 function connected(client, socket) {
 	let promise = client.connect();
 	socket.open();
 	return flush().then(() => {
-		socket.answer(socket.request('version'), { protocol: '1.2.1' });
+		socket.answer(socket.request('version'), { protocol: client.supportedProtocol });
 		return flush();
 	}).then(() => promise);
 }
@@ -58,42 +65,18 @@ describe("ResClient, when the connection closes", () => {
 		client.disconnect();
 	});
 
-	it("rejects a call in flight", () => {
+	it("rejects a call in flight, reports it to onAfterTrace and keeps no request", () => {
 		let call;
 		return connected(client, socket).then(() => {
 			call = client.call('service.model', 'set', { foo: 'bar' });
 			return flush();
 		}).then(() => {
-			expect(socket.request('call.service.model.set')).toBeDefined();
+			let request = socket.request('call.service.model.set');
 			socket.drop();
-			return expect(call).rejects.toMatchObject({ code: 'system.disconnect', rid: 'service.model' });
-		});
-	});
-
-	it("reports the failed request to onAfterTrace", () => {
-		let request;
-		return connected(client, socket).then(() => {
-			client.call('service.model', 'set').catch(() => {});
-			return flush();
-		}).then(() => {
-			request = socket.request('call.service.model.set');
-			onAfterTrace.mockClear();
-			socket.drop();
-			return flush();
-		}).then(() => {
-			expect(onAfterTrace).toHaveBeenCalledWith(false, request.id);
-		});
-	});
-
-	it("keeps no request it has failed", () => {
-		return connected(client, socket).then(() => {
-			client.call('service.model', 'set').catch(() => {});
-			return flush();
-		}).then(() => {
-			socket.drop();
-			return flush();
-		}).then(() => {
-			expect(client.requests).toEqual({});
+			return expect(call).rejects.toMatchObject({ code: 'system.disconnect', rid: 'service.model' }).then(() => {
+				expect(onAfterTrace).toHaveBeenCalledWith(false, request.id);
+				expect(client.requests).toEqual({});
+			});
 		});
 	});
 
@@ -124,7 +107,7 @@ describe("ResClient, when the connection closes", () => {
 			socket.open();
 			return flush();
 		}).then(() => {
-			socket.answer(socket.request('version'), { protocol: '1.2.1' });
+			socket.answer(socket.request('version'), { protocol: client.supportedProtocol });
 			return flush();
 		}).then(() => {
 			expect(client.cache['service.model'].subscribed).toBe(1);
@@ -156,8 +139,7 @@ describe("ResClient, when the connection closes", () => {
 	});
 
 	it("rejects the connect promise when it closes before the connection is established", () => {
-		let promise = client.connect();
-		socket.open();
+		let promise = opened(client, socket);
 		return flush().then(() => {
 			expect(socket.request('version')).toBeDefined();
 			socket.drop();
@@ -166,8 +148,7 @@ describe("ResClient, when the connection closes", () => {
 	});
 
 	it("still rejects the connect promise with system.disconnect on disconnect()", () => {
-		let promise = client.connect();
-		socket.open();
+		let promise = opened(client, socket);
 		return flush().then(() => {
 			client.disconnect();
 			return expect(promise).rejects.toMatchObject({ code: 'system.disconnect' });

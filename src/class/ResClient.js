@@ -220,9 +220,9 @@ class ResClient {
 			let ws = this.ws;
 			let err = { code: 'system.disconnect', message: "Disconnect called" };
 			ws.onclose = null;
+			// Also rejects a connect promise still pending, with err.
 			this._handleOnclose(err);
 			ws.close();
-			this._connectReject(err);
 		}
 	}
 
@@ -507,16 +507,7 @@ class ResClient {
 			}
 
 			delete this.requests[data.id];
-
-			if (this.onAfterTrace) {
-				this.onAfterTrace(!data.hasOwnProperty("error"), data.id);
-			}
-
-			if (data.hasOwnProperty("error")) {
-				this._handleErrorResponse(req, data);
-			} else {
-				this._handleSuccessResponse(req, data);
-			}
+			this._finishRequest(data.id, req, data);
 		} else if (data.hasOwnProperty('event')) {
 			if (this.debug) {
 				console.debug("--> " + json);
@@ -749,6 +740,14 @@ class ResClient {
 		return this._send('subscribe', rid)
 			.then(response => this._cacheResources(response))
 			.catch(err => {
+				// Lost with the connection: the close already reset the count and made the resource stale, and the
+				// server did not unsubscribe it, so there is nothing to count down or announce.
+				if (err.code === 'system.disconnect') {
+					if (throwError) {
+						throw err;
+					}
+					return;
+				}
 				if (throwError) {
 					this._handleFailedSubscribe(ci, isRetry);
 					throw err;
@@ -898,13 +897,29 @@ class ResClient {
 		let requests = this.requests;
 		this.requests = {};
 		for (let id in requests) {
-			if (this.onAfterTrace) {
-				// A throwing callback must not leave the other requests, or the rest of the close, unhandled.
-				try {
-					this.onAfterTrace(false, Number(id));
-				} catch (ex) {}
-			}
-			this._handleErrorResponse(requests[id], { error: err });
+			this._finishRequest(Number(id), requests[id], { error: err });
+		}
+	}
+
+	/**
+	 * Settles a request with its response, and reports it to onAfterTrace.
+	 * @param {number} id Request ID.
+	 * @param {object} req Stored request.
+	 * @param {object} data Response, with either a result or an error.
+	 * @private
+	 */
+	_finishRequest(id, req, data) {
+		if (this.onAfterTrace) {
+			// A throwing callback must not leave the request, or the rest of a close, unsettled.
+			try {
+				this.onAfterTrace(!data.hasOwnProperty("error"), id);
+			} catch (ex) {}
+		}
+
+		if (data.hasOwnProperty("error")) {
+			this._handleErrorResponse(req, data);
+		} else {
+			this._handleSuccessResponse(req, data);
 		}
 	}
 
@@ -1335,10 +1350,7 @@ class ResClient {
 	}
 
 	_handleFailedSubscribe(cacheItem, isRetry) {
-		// A subscribe failed by a closed connection was already counted down when the close reset the count to zero.
-		if (cacheItem.subscribed > 0) {
-			cacheItem.addSubscribed(-1);
-		}
+		cacheItem.addSubscribed(-1);
 		this._tryDelete(cacheItem, isRetry);
 	}
 
