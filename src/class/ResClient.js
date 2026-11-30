@@ -852,6 +852,14 @@ class ResClient {
 		this.connectPromise = null;
 		this.ws = null;
 		let wasConnected = this.connected;
+
+		// No response will come for a request sent on the closed connection.
+		this._rejectPendingRequests({ code: 'system.disconnect', message: "Connection closed" });
+		// A connection that closed before it was established, with or without an error event first.
+		if (!wasConnected) {
+			this._connectReject(e && typeof e.code == 'string' ? e : { code: 'system.connectionError', message: "Connection closed", data: e });
+		}
+
 		if (this.connected) {
 			this.connected = false;
 
@@ -878,6 +886,25 @@ class ResClient {
 
 		if (this.tryConnect) {
 			this._reconnect(wasConnected);
+		}
+	}
+
+	/**
+	 * Rejects every request still waiting for a response, as an error response would.
+	 * @param {object} err Error object.
+	 * @private
+	 */
+	_rejectPendingRequests(err) {
+		let requests = this.requests;
+		this.requests = {};
+		for (let id in requests) {
+			if (this.onAfterTrace) {
+				// A throwing callback must not leave the other requests, or the rest of the close, unhandled.
+				try {
+					this.onAfterTrace(false, Number(id));
+				} catch (ex) {}
+			}
+			this._handleErrorResponse(requests[id], { error: err });
 		}
 	}
 
@@ -1308,7 +1335,10 @@ class ResClient {
 	}
 
 	_handleFailedSubscribe(cacheItem, isRetry) {
-		cacheItem.addSubscribed(-1);
+		// A subscribe failed by a closed connection was already counted down when the close reset the count to zero.
+		if (cacheItem.subscribed > 0) {
+			cacheItem.addSubscribed(-1);
+		}
 		this._tryDelete(cacheItem, isRetry);
 	}
 
