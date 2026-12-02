@@ -9,3 +9,4 @@ yarn.lock
 /es
 /*.tgz
 bun.lock
+/types
