@@ -95,6 +95,7 @@ describe("ResClient protocol", () => {
 	});
 
 	afterEach(() => {
+		// Rejects requests left unanswered by a test, which those tests catch.
 		client.disconnect();
 	});
 
@@ -255,7 +256,7 @@ describe("ResClient protocol", () => {
 		});
 
 		it("omits params when not given", () => {
-			client.call('service.model', 'test');
+			client.call('service.model', 'test').catch(() => {});
 			expect('params' in socket.next()).toBe(false);
 		});
 
@@ -363,7 +364,7 @@ describe("ResClient protocol", () => {
 
 		it("is called by ResModel.set", async () => {
 			const model = await getResource<ResModel>('service.model', { models: { 'service.model': { foo: "bar" } } });
-			model.set({ foo: undefined });
+			model.set({ foo: undefined }).catch(() => {});
 			const req = socket.next();
 			expect(req.method).toBe('call.service.model.set');
 			expect(req.params).toEqual({ foo: { action: 'delete' } });
@@ -523,8 +524,8 @@ describe("ResClient protocol", () => {
 		});
 
 		it("increments the request ID", () => {
-			client.call('service.model', 'a');
-			client.call('service.model', 'b');
+			client.call('service.model', 'a').catch(() => {});
+			client.call('service.model', 'b').catch(() => {});
 			const [ r1, r2 ] = socket.sent;
 			expect(r2.id).toBe(r1.id + 1);
 		});
@@ -552,7 +553,7 @@ describe("ResClient protocol", () => {
 			client = createClient({ onBeforeTrace });
 			await connect();
 
-			client.call('service.model', 'test');
+			client.call('service.model', 'test').catch(() => {});
 			const req = socket.next();
 			expect(onBeforeTrace).toHaveBeenLastCalledWith(req.id);
 			expect(req.tracing).toEqual({ traceparent: "trace-" + req.id });
@@ -570,7 +571,7 @@ describe("ResClient protocol", () => {
 
 		it("omits tracing when there is no onBeforeTrace callback", async () => {
 			await connect();
-			client.call('service.model', 'test');
+			client.call('service.model', 'test').catch(() => {});
 			expect('tracing' in socket.next()).toBe(false);
 		});
 

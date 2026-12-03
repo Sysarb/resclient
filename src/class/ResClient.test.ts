@@ -239,7 +239,8 @@ describe("ResClient", () => {
 	});
 
 	afterEach(() => {
-		// Stop reconnect attempts, so that timers don't leak between tests.
+		// Stop reconnect attempts, so that timers don't leak between tests. This
+		// also rejects requests left unanswered by a test, which those tests catch.
 		client.disconnect();
 		server.stop();
 	});
@@ -1673,7 +1674,7 @@ describe("ResClient", () => {
 
 			it("calls remote method on call with parameters", () => {
 				return getServerResource('service.model', modelResources).then((model: any) => {
-					model.call('test', { zoo: "baz", value: 12 });
+					model.call('test', { zoo: "baz", value: 12 }).catch(() => {});
 
 					return flushRequests().then(() => {
 						expect(server.pendingRequests()).toBe(1);
@@ -1687,7 +1688,7 @@ describe("ResClient", () => {
 
 			it("calls remote method on call without parameters", () => {
 				return getServerResource('service.model', modelResources).then((model: any) => {
-					model.call('test');
+					model.call('test').catch(() => {});
 					return flushRequests().then(() => {
 						let req = server.getNextRequest();
 						expect([ null, undefined ]).toContain(req.params);
@@ -1766,7 +1767,7 @@ describe("ResClient", () => {
 
 			it("calls remote method on auth with parameters", () => {
 				return getServerResource('service.model', modelResources).then((model: any) => {
-					model.auth('test', { zoo: "baz", value: 12 });
+					model.auth('test', { zoo: "baz", value: 12 }).catch(() => {});
 
 					return flushRequests().then(() => {
 						expect(server.pendingRequests()).toBe(1);
@@ -1780,7 +1781,7 @@ describe("ResClient", () => {
 
 			it("calls remote method on auth without parameters", () => {
 				return getServerResource('service.model', modelResources).then((model: any) => {
-					model.auth('test');
+					model.auth('test').catch(() => {});
 					return flushRequests().then(() => {
 						let req = server.getNextRequest();
 						expect([ null, undefined ]).toContain(req.params);
@@ -1857,7 +1858,7 @@ describe("ResClient", () => {
 
 		it("calls set method on set", () => {
 			return getServerResource('service.model', modelResources).then((model: any) => {
-				model.set({ foo: "baz" });
+				model.set({ foo: "baz" }).catch(() => {});
 				return flushRequests().then(() => {
 					let req = server.getNextRequest();
 					expect(req.method).toBe('call.service.model.set');
@@ -1996,7 +1997,7 @@ describe("ResClient", () => {
 
 			it("calls remote method on call with parameters", () => {
 				return getServerResource('service.collection', collectionResources).then((collection: any) => {
-					collection.call('test', { zoo: "baz", value: 12 });
+					collection.call('test', { zoo: "baz", value: 12 }).catch(() => {});
 
 					return flushRequests().then(() => {
 						expect(server.pendingRequests()).toBe(1);
@@ -2010,7 +2011,7 @@ describe("ResClient", () => {
 
 			it("calls remote method on call without parameters", () => {
 				return getServerResource('service.collection', collectionResources).then((collection: any) => {
-					collection.call('test');
+					collection.call('test').catch(() => {});
 					return flushRequests().then(() => {
 						let req = server.getNextRequest();
 						expect([ null, undefined ]).toContain(req.params);
@@ -2089,7 +2090,7 @@ describe("ResClient", () => {
 
 			it("calls remote method on auth with parameters", () => {
 				return getServerResource('service.collection', collectionResources).then((collection: any) => {
-					collection.auth('test', { zoo: "baz", value: 12 });
+					collection.auth('test', { zoo: "baz", value: 12 }).catch(() => {});
 
 					return flushRequests().then(() => {
 						expect(server.pendingRequests()).toBe(1);
@@ -2103,7 +2104,7 @@ describe("ResClient", () => {
 
 			it("calls remote method on auth without parameters", () => {
 				return getServerResource('service.collection', collectionResources).then((collection: any) => {
-					collection.auth('test');
+					collection.auth('test').catch(() => {});
 					return flushRequests().then(() => {
 						let req = server.getNextRequest();
 						expect([ null, undefined ]).toContain(req.params);

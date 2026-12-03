@@ -172,6 +172,9 @@ const getRID = function(v: unknown): string | null {
 
 const hasOwn = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
+// An error object with a code, such as the one passed by disconnect().
+const isErrorData = (e: unknown): e is ResErrorData => !!e && typeof (e as ResErrorData).code == 'string';
+
 // Resource types
 const typeCollection = 'collection';
 const typeModel = 'model';
@@ -358,9 +361,9 @@ class ResClient {
 			const ws = this.ws;
 			const err = { code: 'system.disconnect', message: "Disconnect called" };
 			ws.onclose = null;
+			// Also rejects a connect promise still pending, with err.
 			this._handleOnclose(err);
 			ws.close();
-			this._connectReject(err);
 		}
 	}
 
@@ -649,16 +652,7 @@ class ResClient {
 			}
 
 			delete this.requests[res.id];
-
-			if (this.onAfterTrace) {
-				this.onAfterTrace(!hasOwn(res, "error"), res.id);
-			}
-
-			if (hasOwn(res, "error")) {
-				this._handleErrorResponse(req, res);
-			} else {
-				this._handleSuccessResponse(req, res);
-			}
+			this._finishRequest(res.id, req, res);
 		} else if (hasOwn(data, 'event')) {
 			if (this.debug) {
 				console.debug("--> " + json);
@@ -905,6 +899,14 @@ class ResClient {
 		return this._send('subscribe', rid)
 			.then(response => this._cacheResources(response))
 			.catch(err => {
+				// Lost with the connection: the close already reset the count and made the resource stale, and the
+				// server did not unsubscribe it, so there is nothing to count down or announce.
+				if (err?.code === 'system.disconnect') {
+					if (throwError) {
+						throw err;
+					}
+					return;
+				}
 				if (throwError) {
 					this._handleFailedSubscribe(ci, isRetry);
 					throw err;
@@ -1010,6 +1012,14 @@ class ResClient {
 		this.connectPromise = null;
 		this.ws = null;
 		const wasConnected = this.connected;
+
+		// No response will come for a request sent on the closed connection.
+		this._rejectPendingRequests({ code: 'system.disconnect', message: "Connection closed" });
+		// A connection that closed before it was established, with or without an error event first.
+		if (!wasConnected) {
+			this._connectReject(isErrorData(e) ? e : { code: 'system.connectionError', message: "Connection closed", data: e });
+		}
+
 		if (this.connected) {
 			this.connected = false;
 
@@ -1036,6 +1046,43 @@ class ResClient {
 
 		if (this.tryConnect) {
 			this._reconnect(wasConnected);
+		}
+	}
+
+	/**
+	 * Rejects every request still waiting for a response, as an error response would.
+	 * @param err Error object.
+	 * @internal
+	 */
+	_rejectPendingRequests(err: ResErrorData): void {
+		const requests = this.requests;
+		this.requests = {};
+		for (const id in requests) {
+			this._finishRequest(Number(id), requests[id], { id: Number(id), error: err });
+		}
+	}
+
+	/**
+	 * Settles a request with its response, and reports it to onAfterTrace.
+	 * @param id Request ID.
+	 * @param req Stored request.
+	 * @param data Response, with either a result or an error.
+	 * @internal
+	 */
+	_finishRequest(id: number, req: PendingRequest, data: ResponseMessage): void {
+		if (this.onAfterTrace) {
+			// A throwing callback must not leave the request, or the rest of a close, unsettled.
+			try {
+				this.onAfterTrace(!hasOwn(data, "error"), id);
+			} catch {
+				// Ignore errors in the trace callback
+			}
+		}
+
+		if (hasOwn(data, "error")) {
+			this._handleErrorResponse(req, data);
+		} else {
+			this._handleSuccessResponse(req, data);
 		}
 	}
 
