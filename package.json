@@ -1,6 +1,6 @@
 {
   "name": "@sysarb/resclient",
-  "version": "3.0.1",
+  "version": "3.0.0",
   "description": "Resgate client implementing the RES-Client Protocol.",
   "author": "Sysarb <hej@sysarb.se>",
   "license": "MIT",
