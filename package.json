@@ -1,59 +1,51 @@
 {
   "name": "@sysarb/resclient",
-  "version": "2.5.10",
+  "version": "3.0.0",
+  "description": "Resgate client implementing the RES-Client Protocol.",
   "author": "Sysarb <hej@sysarb.se>",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Sysarb/resclient"
   },
+  "homepage": "https://github.com/Sysarb/resclient",
   "main": "lib/index.js",
   "module": "es/index.js",
-  "devDependencies": {
-    "@babel/cli": "^7.28.3",
-    "@babel/core": "^7.28.5",
-    "@babel/preset-env": "^7.28.5",
-    "@rollup/plugin-babel": "^6.1.0",
-    "@rollup/plugin-node-resolve": "^16.0.3",
-    "@types/node": "^25.0.3",
-    "babel-jest": "^30.2.0",
-    "coveralls": "^3.1.1",
-    "cross-env": "^10.1.0",
-    "eslint": "^7.13.0",
-    "jest": "^30.2.0",
-    "jest-environment-jsdom": "^30.2.0",
-    "jsdoc-to-markdown": "^9.1.3",
-    "mock-socket": "^9.3.1",
-    "rimraf": "^6.1.2",
-    "rollup": "^4.55.1",
-    "typescript": "^5.9.3"
-  },
-  "description": "Resgate client implementing the RES-Client Protocol.",
+  "types": "types/index.d.ts",
   "files": [
     "dist",
     "lib",
     "es",
-    "types"
+    "types",
+    "src",
+    "!src/**/*.test.ts"
   ],
-  "homepage": "https://github.com/Sysarb/resclient",
-  "jest": {
-    "testEnvironment": "jsdom",
-    "testURL": "http://localhost/"
-  },
-  "jsnext:main": "es/index.js",
-  "license": "MIT",
   "scripts": {
-    "clean": "rimraf lib dist es coverage",
-    "build": "npm run clean && npm run build:commonjs && npm run build:es && npm run build:umd && npm run build:umd:min && npm run build:docs",
-    "build:commonjs": "cross-env BABEL_ENV=commonjs babel src --out-dir lib",
-    "build:es": "cross-env BABEL_ENV=es babel src --out-dir es",
-    "build:umd": "cross-env BABEL_ENV=es NODE_ENV=development node_modules/.bin/rollup src/index.js --config --sourcemap --file dist/resclient.js",
-    "build:umd:min": "cross-env BABEL_ENV=es NODE_ENV=production rollup src/index.js --config --file dist/resclient.min.js",
-    "build:docs": "jsdoc2md -f ./src/class/ResClient.js -f ./src/class/ResCollection.js -f ./src/class/ResModel.js -f ./src/class/ResError.js -f ./src/def/eventCallback.js > ./docs/docs.md",
-    "eslint": "eslint src/**/*.js",
-    "jest": "jest src --coverage",
-    "test": "npm run eslint && npm run jest",
-    "coveralls": "jest --coverage --coverageReporters=text-lcov | coveralls",
-    "types": "npx -p typescript tsc src/index.js --declaration --allowJs --emitDeclarationOnly --outDir types"
+    "clean": "rimraf lib dist es types coverage",
+    "build": "npm run clean && npm run build:es && npm run build:cjs && npm run build:umd",
+    "build:es": "tsc -p tsconfig.build.json",
+    "build:cjs": "tsc -p tsconfig.cjs.json",
+    "build:umd": "rollup -c rollup.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "vitest": "vitest run",
+    "test": "npm run lint && npm run typecheck && npm run vitest",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "prepublishOnly": "npm test && npm run build"
   },
-  "types": "types/index.d.ts"
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@rollup/plugin-terser": "^1.0.2",
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "jsdom": "^31.0.1",
+    "mock-socket": "^9.3.1",
+    "rimraf": "^6.1.4",
+    "rollup": "^4.69.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
 }
