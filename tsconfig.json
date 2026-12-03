@@ -1,15 +1,22 @@
 {
-    "compilerOptions": {
-        "allowJs": true,
-        "declaration": true,
-        "emitDeclarationOnly": true,
-        "outDir": "dist"
-    },
-    "include": [
-        "src/**/*"
-    ],
-    "exclude": [
-        "node_modules",
-        "**/*.test.js"
-    ]
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": [ "ES2022", "DOM" ],
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"strict": true,
+		"noImplicitOverride": true,
+		"noFallthroughCasesInSwitch": true,
+		"isolatedModules": true,
+		"verbatimModuleSyntax": true,
+		"esModuleInterop": true,
+		"forceConsistentCasingInFileNames": true,
+		"skipLibCheck": true,
+		"types": [ "vitest/globals" ],
+		"noEmit": true
+	},
+	"include": [
+		"src/**/*.ts",
+		"vitest.config.mts"
+	]
 }
